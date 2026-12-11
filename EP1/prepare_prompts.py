@@ -2,12 +2,11 @@
 """Export EP1 image and motion prompts to CSV."""
 
 import csv
-from pathlib import Path
-from render import parse_shotlist, ROOT, OUTPUT_DIR, SHOTLIST
+from render import parse_shotlist, OUTPUT_DIR, SHOTLIST_JSON
 
 
 def main() -> None:
-    shots = parse_shotlist(SHOTLIST)
+    shots = parse_shotlist(SHOTLIST_JSON)
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     target = OUTPUT_DIR / "EP1_prompts.csv"
     with target.open("w", newline="", encoding="utf-8-sig") as handle:
