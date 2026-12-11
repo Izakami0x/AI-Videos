@@ -1,78 +1,99 @@
 # EP1 — Video Rendering Project
 
-This folder contains the local rendering pipeline and normalized shot data for Episode 1.
+This folder contains the complete local still-generation and video-rendering workflow for Episode 1.
 
 ## Included source material
 
-- `shotlist.json`: all 439 shot rows found in the supplied shot list, with the shared visual style block stored once to avoid duplicating it in every prompt.
+- `shotlist.json`: all 439 shot rows found in the supplied shot list.
 - The source numbering runs through shot 449, but ten shot numbers are absent: **5, 41, 89, 93, 137, 187, 262, 349, 370, and 430**.
-- Those omissions also create ten timeline gaps. The renderer preserves the supplied timestamps by inserting black placeholder segments at those gaps rather than silently shortening the episode. Replace those placeholders when the missing shot descriptions are supplied.
+- The supplied timeline ends at **13:05.9**. The renderer preserves timeline gaps with black placeholders instead of shifting later shots earlier.
 
-## What this project does
+## What the pipeline produces
 
-- Reads the shot timings, narration text, image prompts, and motion prompts from `shotlist.json`.
-- Matches each shot to a still image in `assets/images/`.
-- Applies a restrained 2D camera move based on the motion prompt.
-- Preserves timeline gaps with black placeholders.
-- Joins all shots into one MP4 and optionally mixes narration and background music.
+1. **Still images:** `generate_images.py` sends each shot's full style + scene prompt to a local ComfyUI server and saves `assets/images/shot_NNN.png`.
+2. **Final video:** `render.py` turns the stills into timed clips with restrained camera movement, then combines them into `output/EP1.mp4`.
+3. **Audio:** optional continuous narration and music are mixed into the final MP4.
+4. **Prompt sheet:** `prepare_prompts.py` exports the complete shot prompt data to CSV.
 
-**Important:** Python/FFmpeg does not generate the painterly artwork from image prompts. The corresponding still images must first be generated with an image-generation tool and saved using the filenames below. The current renderer creates camera movement on still images; it does not synthesize new body animation, lip-sync, or complex scene action from a single image.
-
-## Folder layout
-
-```
-EP1/
-  assets/images/           # shot_001.png, shot_002.png, ...
-  audio/
-    narration.wav          # optional full narration track
-    music.wav              # optional background music
-  output/
-  shotlist.json
-  render.py
-  prepare_prompts.py
-  requirements.txt
-```
+The still-image stage does not invent complex character animation. Camera motion is applied in the video stage; walking, fighting, speaking, and other body actions require generated video/animation assets rather than one still image.
 
 ## Requirements
 
 - Windows 10 or later
 - Python 3.10+
-- FFmpeg and FFprobe installed and available on PATH
+- [ComfyUI](https://github.com/comfyanonymous/ComfyUI) running locally
+- An installed SDXL checkpoint (default: `sd_xl_base_1.0.safetensors`)
+- FFmpeg and FFprobe available on PATH for video rendering
 
 No Python packages are required.
 
-## Setup
+## Run the pipeline
 
-1. Generate one still image for each available shot using its `image_prompt` in `shotlist.json`.
-2. Save each image as `assets/images/shot_NNN.png` using the three-digit shot number (for example, `shot_001.png`).
-3. Optionally place a continuous narration track at `audio/narration.wav` and background music at `audio/music.wav`.
-4. Open PowerShell in this folder and run:
+### 1. Start ComfyUI
+
+Install ComfyUI, place an SDXL checkpoint in `ComfyUI/models/checkpoints/`, and start its server. The default address is `http://127.0.0.1:8188`.
+
+### 2. Generate all still images
+
+From this `EP1` folder:
+
+```powershell
+python generate_images.py
+```
+
+The generator skips images that already exist. To generate a small test batch first:
+
+```powershell
+python generate_images.py --limit 3
+```
+
+To use a different installed checkpoint:
+
+```powershell
+python generate_images.py --checkpoint "your-model-name.safetensors"
+```
+
+To regenerate all images:
+
+```powershell
+python generate_images.py --force
+```
+
+Generation is sequential and can take substantial time because there are 439 supplied shots. The script downloads completed images directly into the expected filenames.
+
+### 3. Add audio
+
+Place the full narration at `audio/narration.wav` and optional background music at `audio/music.wav`. Music is mixed at a lower default level than narration.
+
+### 4. Render the episode
 
 ```powershell
 python render.py --check
 python render.py
 ```
 
-The final file is written to `output/EP1.mp4`.
+Final output: `output/EP1.mp4`.
 
-## Prompt export
-
-To export all shot prompts to CSV:
+### 5. Export the prompt sheet
 
 ```powershell
 python prepare_prompts.py
 ```
 
-This creates `output/EP1_prompts.csv`.
+Output: `output/EP1_prompts.csv`.
 
-## Export settings
+## Render settings
 
-Defaults: 1080 × 1920 (vertical 9:16), 30 FPS, H.264 video, AAC audio.
+Defaults: 1080 × 1920 (vertical 9:16), 30 FPS, H.264, CRF 18. The still-generation default is 1024 × 1792.
 
 ```powershell
 python render.py --width 1080 --height 1920 --fps 30 --crf 18
 ```
 
-## Current limitation
+## Notes and limitations
 
-The motion prompt is used to select a simple push, pull, pan, tilt, or snap-zoom treatment. If a shot requires a character to walk, punch, turn, speak, or perform another complex action, a still image plus a camera move will not reproduce that action. Those shots need animated/video source assets or a later multi-layer animation workflow.
+- Ten source shot numbers are missing; no prompts have been invented for them. Their time intervals remain black placeholders until source material is supplied.
+- Image generation is performed by your local ComfyUI installation and uses your PC's available hardware. The repository contains the workflow and automation, not the SDXL model weights.
+- The first three images can be generated with `--limit 3` to check composition and model compatibility before committing to the full queue.
+- The image generator uses a fixed per-shot seed for reproducibility. Change the seed logic in `generate_images.py` if you want new variations.
+- Character identity consistency across hundreds of images is not guaranteed by a basic text-to-image checkpoint alone. A character LoRA or reference-image workflow can improve consistency later.
