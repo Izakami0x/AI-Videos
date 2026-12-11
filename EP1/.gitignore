@@ -1,0 +1,7 @@
+assets/images/*
+!assets/images/.gitkeep
+audio/*
+!audio/.gitkeep
+output/*
+!output/.gitkeep
+work/*
