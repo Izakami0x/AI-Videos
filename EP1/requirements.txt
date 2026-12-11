@@ -1,0 +1,2 @@
+# Python standard library only.
+# External executable required: FFmpeg (ffmpeg and ffprobe on PATH).
